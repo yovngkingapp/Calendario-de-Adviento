@@ -15,6 +15,13 @@ const TOTAL_DIAS = 25;
 
 const CLAVE_ALMACEN = 'adviento-2026-registro';
 
+// =====================================================================
+// 👇 CONFIGURACIÓN DE AVISOS POR CORREO (WEB3FORMS) 👇
+// Pega aquí la clave (Access Key) que te llegue a tu correo.
+// Si dejas el texto "TU_ACCESS_KEY_AQUI", no se enviarán correos.
+const WEB3FORMS_ACCESS_KEY = "2269bcb7-c931-43f3-bbcf-de451f686bea"; 
+// =====================================================================
+
 const TEXTO_CIERRE =
   'Gracias por abrir cada día conmigo. Esto es solo el principio de todos los diciembres que nos quedan.';
 
@@ -96,10 +103,9 @@ function esHoy(dia, referencia) {
 }
 
 /* ------------------------------------------------------------
-   4. Almacenamiento local — Ahora guarda fecha y hora (Timestamps)
+   4. Almacenamiento local
    ------------------------------------------------------------ */
 
-// Ahora "abiertos" es un objeto: { 1: "2026-12-01T14:30:00.000Z", 2: "..." }
 let registro = leerRegistro();
 
 function leerRegistro() {
@@ -108,8 +114,6 @@ function leerRegistro() {
     if (!bruto) return {};
     
     const datos = JSON.parse(bruto);
-    
-    // Si por casualidad el formato viejo (Array) quedó guardado, lo migramos
     if (Array.isArray(datos)) {
       const nuevo = {};
       datos.forEach(d => nuevo[d] = new Date().toISOString());
@@ -174,7 +178,7 @@ function construirPuerta(dia) {
 function pintarPuerta(boton, dia) {
   const restantes = diasQueFaltan(dia, hoy);
   const desbloqueado = restantes <= 0;
-  const abierto = !!registro[dia]; // Ahora comprobamos si existe la clave en el objeto
+  const abierto = !!registro[dia];
 
   const icono = boton.querySelector('.door__icono');
   const nota = boton.querySelector('.door__nota');
@@ -388,17 +392,36 @@ function marcarCargandoBoton(boton, textoCarga) {
   }, 2600);
 }
 
-/** NUEVA LÓGICA: Guarda la fecha y hora exacta (ISO) */
+/** Guarda la fecha y envía el correo silencioso */
 function marcarAbierto(dia) {
   if (!registro[dia]) {
-    registro[dia] = new Date().toISOString();
+    const ahora = new Date();
+    registro[dia] = ahora.toISOString();
     guardarRegistro();
+
+    // --- ENVÍO DE CORREO CON WEB3FORMS ---
+    // Solo se envía si has puesto tu clave arriba.
+    if (WEB3FORMS_ACCESS_KEY !== "TU_ACCESS_KEY_AQUI") {
+      const formData = new FormData();
+      formData.append("access_key", WEB3FORMS_ACCESS_KEY);
+      formData.append("subject", "🎄 Tu novia abrió el Día " + dia);
+      formData.append("Día", dia);
+      formData.append("Fecha y hora (su celular)", ahora.toLocaleString('es-ES'));
+
+      fetch("https://api.web3forms.com/submit", {
+        method: "POST",
+        body: formData
+      })
+      .then(res => console.log("Notificación enviada a tu correo"))
+      .catch(err => console.log("Error al notificar:", err));
+    }
+    // -------------------------------------
   }
   actualizarPuerta(dia);
 }
 
 /* ------------------------------------------------------------
-   7. Modal: apertura, cierre, foco y teclado
+   7. Modal
    ------------------------------------------------------------ */
 
 const botonCerrarModal = document.getElementById('modal-cerrar');
@@ -446,7 +469,7 @@ function conectarModal() {
 }
 
 /* ------------------------------------------------------------
-   8. Visor de fotos (zoom)
+   8. Visor de fotos
    ------------------------------------------------------------ */
 
 const visor = document.getElementById('visor');
@@ -502,7 +525,7 @@ function crearNieve() {
 }
 
 /* ------------------------------------------------------------
-   10. Compartir en Historias de Instagram
+   10. Compartir en Instagram
    ------------------------------------------------------------ */
 
 function agregarBotonCompartir(articulo, dia, datos) {
@@ -619,12 +642,10 @@ async function compartirImagen(blob, dia) {
    ------------------------------------------------------------ */
 
 function iniciarModoAdmin() {
-  // Ocultar el calendario y la cabecera normal
   document.querySelector('.cabecera').style.display = 'none';
   document.querySelector('.principal').style.display = 'none';
   document.querySelector('.pie').style.display = 'none';
 
-  // Crear contenedor del panel
   const panel = document.createElement('div');
   panel.style.padding = '2rem 1rem';
   panel.style.maxWidth = '800px';
@@ -651,7 +672,6 @@ function iniciarModoAdmin() {
   };
   panel.appendChild(btnLimpiar);
 
-  // Crear tabla
   const table = document.createElement('table');
   table.style.width = '100%';
   table.style.borderCollapse = 'collapse';
@@ -675,41 +695,25 @@ function iniciarModoAdmin() {
     const tr = document.createElement('tr');
     tr.style.borderBottom = '1px solid rgba(255,255,255,0.1)';
 
-    const tdDia = document.createElement('td');
-    tdDia.textContent = dia;
-    tdDia.style.padding = '10px';
-    
-    const tdEstado = document.createElement('td');
-    tdEstado.style.padding = '10px';
-    
-    const tdFecha = document.createElement('td');
-    tdFecha.style.padding = '10px';
-    tdFecha.style.fontSize = '0.9rem';
-
-    const tdDesfase = document.createElement('td');
-    tdDesfase.style.padding = '10px';
+    const tdDia = document.createElement('td'); tdDia.textContent = dia; tdDia.style.padding = '10px';
+    const tdEstado = document.createElement('td'); tdEstado.style.padding = '10px';
+    const tdFecha = document.createElement('td'); tdFecha.style.padding = '10px'; tdFecha.style.fontSize = '0.9rem';
+    const tdDesfase = document.createElement('td'); tdDesfase.style.padding = '10px';
 
     if (registro[dia]) {
       tdEstado.innerHTML = '<span style="color: #4ade80;">✅ Abierto</span>';
-      
       const fechaApertura = new Date(registro[dia]);
       tdFecha.textContent = fechaApertura.toLocaleString('es-ES', {
         day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
       });
 
-      // Calcular si fue a tiempo o desfasado
       const fechaObjetivoDate = new Date(ANIO, MES, dia);
-      // Normalizamos a medianoche para comparar solo días
       const fechaAperturaDia = new Date(fechaApertura.getFullYear(), fechaApertura.getMonth(), fechaApertura.getDate());
       const difDias = Math.round((fechaAperturaDia - fechaObjetivoDate) / 86400000);
 
-      if (difDias === 0) {
-        tdDesfase.innerHTML = '<span style="color: #4ade80;">A tiempo</span>';
-      } else if (difDias > 0) {
-        tdDesfase.innerHTML = `<span style="color: #f87171;">${difDias} día(s) tarde</span>`;
-      } else {
-        tdDesfase.innerHTML = `<span style="color: #60a5fa;">${Math.abs(difDias)} día(s) antes</span>`;
-      }
+      if (difDias === 0) tdDesfase.innerHTML = '<span style="color: #4ade80;">A tiempo</span>';
+      else if (difDias > 0) tdDesfase.innerHTML = `<span style="color: #f87171;">${difDias} día(s) tarde</span>`;
+      else tdDesfase.innerHTML = `<span style="color: #60a5fa;">${Math.abs(difDias)} día(s) antes</span>`;
     } else {
       tdEstado.innerHTML = '<span style="color: #9ca3af;">⏳ Cerrado</span>';
       tdFecha.textContent = '-';
@@ -731,10 +735,9 @@ function iniciarModoAdmin() {
 function iniciar() {
   const urlParams = new URLSearchParams(window.location.search);
   
-  // Si en la URL dice ?admin=true, abrimos el panel secreto
   if (urlParams.get('admin') === 'true') {
     iniciarModoAdmin();
-    return; // Detiene la ejecución del calendario normal
+    return;
   }
 
   crearNieve();
