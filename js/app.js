@@ -14,7 +14,8 @@
      7. Modal: foco, teclado y bloqueo del scroll
      8. Visor de fotos
      9. Nieve decorativa
-    10. Arranque
+    10. Compartir en Instagram (Canvas)
+    11. Arranque
    ============================================================ */
 
 /* ------------------------------------------------------------
@@ -358,6 +359,9 @@ function renderizarDia(dia, datos) {
     agregarPdf(articulo, datos);
   }
 
+  // NUEVO: Añadir botón de compartir para TODOS los días
+  agregarBotonCompartir(articulo, dia, datos);
+
   contenidoModal.appendChild(articulo);
   contenidoModal.scrollTop = 0;
 }
@@ -610,7 +614,212 @@ function crearNieve() {
 }
 
 /* ------------------------------------------------------------
-   10. Arranque
+   10. Compartir en Historias de Instagram (Canvas)
+   ------------------------------------------------------------ */
+
+function agregarBotonCompartir(articulo, dia, datos) {
+  const contenedorBoton = crearElemento('div', 'dia__acciones');
+  contenedorBoton.style.marginTop = '2.5rem';
+  contenedorBoton.style.borderTop = '1px solid rgba(227, 192, 138, 0.2)';
+  contenedorBoton.style.paddingTop = '1.5rem';
+
+  const boton = document.createElement('button');
+  boton.className = 'boton boton--compartir';
+  boton.innerHTML = '📸 Compartir en Historias';
+  
+  boton.addEventListener('click', async function () {
+    const textoOriginal = boton.innerHTML;
+    boton.innerHTML = '✨ Creando magia...';
+    boton.disabled = true;
+
+    try {
+      const blob = await generarImagenHistoria(datos);
+      await compartirImagen(blob, dia);
+      boton.innerHTML = '✅ ¡Listo para subir!';
+    } catch (error) {
+      console.error('Error al generar la historia:', error);
+      alert('No se pudo generar la imagen. Intenta de nuevo.');
+      boton.innerHTML = textoOriginal;
+    } finally {
+      setTimeout(() => {
+        boton.innerHTML = textoOriginal;
+        boton.disabled = false;
+      }, 3000);
+    }
+  });
+
+  contenedorBoton.appendChild(boton);
+  articulo.appendChild(contenedorBoton);
+}
+
+// Función que dibuja la imagen (1080x1920)
+function generarImagenHistoria(datos) {
+  return new Promise(async (resolve, reject) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080;
+    canvas.height = 1920;
+    const ctx = canvas.getContext('2d');
+
+    // 1. Fondo (Azul noche con degradado)
+    const gradiente = ctx.createLinearGradient(0, 0, 0, 1920);
+    gradiente.addColorStop(0, '#0a1128');
+    gradiente.addColorStop(1, '#17244a');
+    ctx.fillStyle = gradiente;
+    ctx.fillRect(0, 0, 1080, 1920);
+
+    // Dibujar un par de estrellas/brillos decorativos
+    ctx.fillStyle = 'rgba(227, 192, 138, 0.4)';
+    for (let i = 0; i < 50; i++) {
+      ctx.beginPath();
+      ctx.arc(Math.random() * 1080, Math.random() * 1920, Math.random() * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Configuración de fuentes
+    const titulo = datos.titulo || '';
+    const texto = datos.texto || '';
+
+    // Función auxiliar para envolver texto
+    const envolverTexto = (texto, x, y, maxWidth, lineHeight, font, color, align = 'center') => {
+      ctx.font = font;
+      ctx.fillStyle = color;
+      ctx.textAlign = align;
+      const palabras = texto.split(' ');
+      let linea = '';
+      let posY = y;
+
+      for (let n = 0; n < palabras.length; n++) {
+        const pruebaLinea = linea + palabras[n] + ' ';
+        const medida = ctx.measureText(pruebaLinea);
+        if (medida.width > maxWidth && n > 0) {
+          ctx.fillText(linea, x, posY);
+          linea = palabras[n] + ' ';
+          posY += lineHeight;
+        } else {
+          linea = pruebaLinea;
+        }
+      }
+      ctx.fillText(linea, x, posY);
+      return posY;
+    };
+
+    // 2. Dibujar según el tipo
+    if (datos.tipo === 'foto' && datos.foto) {
+      // --- ESTILO POLAROID ---
+      const img = new Image();
+      img.crossOrigin = "anonymous"; // Crucial para que GitHub Pages no bloquee la imagen
+      img.src = 'fotos/' + datos.foto;
+      
+      img.onload = () => {
+        // Marco polaroid blanco
+        const marcoX = 140;
+        const marcoY = 450;
+        const marcoW = 800;
+        const marcoH = 800; // Altura aproximada
+
+        ctx.save();
+        ctx.translate(540, 850); // Centro
+        ctx.rotate(-3 * Math.PI / 180); // Ligera inclinación
+        ctx.translate(-540, -850);
+
+        // Sombra
+        ctx.shadowColor = 'rgba(0,0,0,0.6)';
+        ctx.shadowBlur = 30;
+        ctx.shadowOffsetY = 15;
+
+        // Marco
+        ctx.fillStyle = '#f7f2e8';
+        ctx.fillRect(marcoX, marcoY, marcoW, marcoH);
+        ctx.shadowColor = 'transparent';
+
+        // Dibujar la foto (ajustada al marco)
+        const imgRatio = img.width / img.height;
+        let drawW = 720;
+        let drawH = 720 / imgRatio;
+        if (drawH > 600) {
+          drawH = 600;
+          drawW = 600 * imgRatio;
+        }
+        const imgX = marcoX + (marcoW - drawW) / 2;
+        const imgY = marcoY + 40 + (600 - drawH) / 2;
+
+        ctx.drawImage(img, imgX, imgY, drawW, drawH);
+        ctx.restore();
+
+        // Título y Texto debajo de la polaroid
+        let posY = 1350;
+        if (titulo) posY = envolverTexto(titulo, 540, posY, 800, 70, 'bold 60px "Cormorant Garamond", serif', '#f2dcaa') + 90;
+        if (texto) envolverTexto(texto, 540, posY, 800, 50, '40px system-ui, sans-serif', '#f6efe3');
+        
+        resolve(canvas.toBlob(resolve, 'image/jpeg', 0.9));
+      };
+      img.onerror = () => reject('No se pudo cargar la imagen');
+      
+    } else if (datos.tipo === 'cancion') {
+      // --- CUADRO DE MÚSICA ---
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+      ctx.strokeStyle = '#e3c08a';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      // Fallback para roundRect si el navegador es viejo
+      if (ctx.roundRect) {
+        ctx.roundRect(140, 500, 800, 600, 40);
+      } else {
+        ctx.rect(140, 500, 800, 600);
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = 'bold 40px system-ui, sans-serif';
+      ctx.fillStyle = '#1DB954'; // Verde Spotify
+      ctx.textAlign = 'center';
+      ctx.fillText('▶ Escuchar en Spotify', 540, 780);
+
+      let posY = 900;
+      if (titulo) posY = envolverTexto(titulo, 540, posY, 700, 80, 'bold 70px "Cormorant Garamond", serif', '#f2dcaa');
+      if (texto) envolverTexto(texto, 540, posY + 120, 700, 60, '50px system-ui, sans-serif', '#f6efe3');
+      
+      resolve(canvas.toBlob(resolve, 'image/jpeg', 0.9));
+
+    } else {
+      // --- ESTILO FRASE / TEXTO GENERAL (Día 1, 4, 5, etc.) ---
+      let posY = 700;
+      if (titulo) posY = envolverTexto(titulo, 540, posY, 800, 90, 'bold 80px "Cormorant Garamond", serif', '#f2dcaa') + 150;
+      if (texto) envolverTexto(texto, 540, posY, 850, 80, 'italic 60px "Cormorant Garamond", serif', '#f6efe3');
+      
+      resolve(canvas.toBlob(resolve, 'image/jpeg', 0.9));
+    }
+  });
+}
+
+// Función para llamar a la API nativa de compartir
+async function compartirImagen(blob, dia) {
+  const archivo = new File([blob], `Adviento_Dia_${dia}.jpg`, { type: 'image/jpeg' });
+
+  if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+    try {
+      await navigator.share({
+        files: [archivo],
+        title: 'Mi Calendario de Adviento',
+        text: '¡Mira la sorpresa de hoy! 🎄✨'
+      });
+    } catch (error) {
+      console.log('Compartir cancelado', error);
+    }
+  } else {
+    // Si el celular no soporta compartir directo (ej. PC), descargamos la imagen
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Adviento_Dia_${dia}.jpg`;
+    a.click();
+    URL.revokeObjectURL(url);
+    alert('Imagen descargada. Ábrela en Instagram para subirla a tus historias.');
+  }
+}
+
+/* ------------------------------------------------------------
+   11. Arranque
    ------------------------------------------------------------ */
 
 function iniciar() {
