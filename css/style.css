@@ -686,7 +686,26 @@ body {
   outline-offset: 3px;
 }
 
-/* ---------- 12. Accesibilidad: movimiento reducido ---------- */
+/* ---------- 12. Botón Compartir en Instagram ---------- */
+.boton--compartir {
+  background: linear-gradient(135deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
+  color: white;
+  border: none;
+  box-shadow: 0 4px 15px rgba(220, 39, 67, 0.4);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.boton--compartir:active {
+  transform: scale(0.98);
+}
+
+.boton--compartir:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* ---------- 13. Accesibilidad: movimiento reducido ---------- */
 @media (prefers-reduced-motion: reduce) {
   .copo { display: none; }
 
